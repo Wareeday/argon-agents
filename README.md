@@ -69,6 +69,17 @@ print(plan)                            # inspect changes and conflicts
 # Or reject the proposal with sandbox.discard().
 ```
 
+A sandbox is also a context manager. Leaving the `with` block discards it,
+even when the agent raises, so no `try/finally` is needed. Call
+`sandbox.keep()` inside the block to keep it instead:
+
+```python
+with argon.create_sandbox("support-bot", ttl_minutes=60) as sandbox:
+    db = sandbox.pymongo_database()
+    run_agent(db)
+# discarded here, unless keep() was called
+```
+
 `merge_preview` creates a plan without changing the target branch. Review that
 plan before calling `merge_apply(plan["id"])`; a stale plan must be previewed
 again. The convenience methods `sandbox.merge()` and `saver.merge()` preview
