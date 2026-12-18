@@ -5,8 +5,9 @@ import json
 from urllib.parse import urlsplit
 
 import pytest
+import requests
 
-from argon_agents import ArgonClient, ArgonError
+from argon_agents import ArgonClient, ArgonConnectionError, ArgonError
 from argon_agents.client import Sandbox
 
 
@@ -586,3 +587,62 @@ def test_sandbox_already_gone_on_exit_counts_as_success():
     with sandbox:
         pass
     assert [method for method, _, _ in sent] == ["DELETE"]
+# ── #58: an unreachable server is an ArgonError, not a requests exception ──
+
+def _client_that_raises(exc):
+    client = ArgonClient("http://argon.test")
+
+    def request(method, url, json=None, timeout=None):
+        raise exc
+
+    client._session.request = request
+    return client
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        requests.ConnectionError("Max retries exceeded with url: /api/v1/projects"),
+        requests.ConnectTimeout("connect timed out"),
+    ],
+)
+def test_unreachable_server_raises_argon_connection_error(exc):
+    client = _client_that_raises(exc)
+    with pytest.raises(ArgonConnectionError) as caught:
+        client.list_projects()
+    err = caught.value
+    assert isinstance(err, ArgonError)
+    assert err.status == 0
+    assert "http://argon.test" in str(err)
+    assert "argon console" in str(err)
+    assert "cannot reach" in str(err)
+    assert "may still have been applied" not in str(err)
+    assert err.__cause__ is exc
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        requests.ReadTimeout("read timed out"),
+        requests.Timeout("read timed out"),
+    ],
+)
+def test_read_timeout_warns_the_request_may_have_been_applied(exc):
+    client = _client_that_raises(exc)
+    with pytest.raises(ArgonConnectionError) as caught:
+        client.list_projects()
+    err = caught.value
+    assert isinstance(err, ArgonError)
+    assert err.status == 0
+    assert "http://argon.test" in str(err)
+    assert "did not answer within 30.0 s" in str(err)
+    assert "may still have been applied" in str(err)
+    assert "cannot reach" not in str(err)
+    assert err.__cause__ is exc
+
+
+def test_connection_error_exported_at_package_level():
+    import argon_agents
+
+    assert argon_agents.ArgonConnectionError is ArgonConnectionError
+    assert "ArgonConnectionError" in argon_agents.__all__

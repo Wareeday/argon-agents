@@ -79,6 +79,12 @@ with argon.create_sandbox("support-bot", ttl_minutes=60) as sandbox:
     run_agent(db)
 # discarded here, unless keep() was called
 ```
+A server that is not running, or that does not answer within the client timeout,
+raises `ArgonConnectionError`. It is an `ArgonError` with `status == 0` because no
+HTTP answer was read, and its message names the URL it tried, so a bare
+`except ArgonError` covers it. A connection error usually means the request was not
+sent; a read timeout, or a connection aborted after sending, means it may still
+have been applied, so check the result before retrying.
 
 `merge_preview` creates a plan without changing the target branch. Review that
 plan before calling `merge_apply(plan["id"])`; a stale plan must be previewed

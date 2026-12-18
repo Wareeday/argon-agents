@@ -18,6 +18,14 @@ described on [GitHub Releases](https://github.com/argon-lab/argon-agents/release
 
 ### Added
 
+- `ArgonConnectionError`, raised (chained from the `requests` error) when the
+  API server cannot be reached or does not answer in time. It subclasses
+  `ArgonError`, so code that catches `ArgonError` catches it, and its message
+  names the URL. A connection error usually means the request was not sent,
+  and suggests checking that `argon console` runs there; a read timeout, or
+  a connection aborted after sending, means it may still have been applied,
+  so check the result before retrying. Its `status` is `0`.
+
 - `ArgonClient()` now reads `ARGON_API_URL` and `ARGON_API_TOKEN` from the
   environment. The token applies only to the configured base URL
   (default `http://localhost:8080`), ignoring trailing slashes. Explicit
